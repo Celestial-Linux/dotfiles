@@ -128,3 +128,12 @@
       icon = "/home/celeste/.config/deckmaster/assets/pan-up-symbolic-white.png"
   [keys.action]
     exec = "/var/home/celeste/.cargo/bin/elgato-keylight-cli incr-brightness"
+
+[[keys]]
+  index = 14
+  [keys.widget]
+    id = "button"
+    [keys.widget.config]
+      icon = "/home/celeste/.config/deckmaster/assets/microphone-sensitivity-muted-symbolic-white.png"
+  [keys.action]
+    exec = "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"
