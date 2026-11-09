@@ -659,7 +659,7 @@
     },
     "osd": {
         "enableBrightness": true,
-        "enableMicrophone": false,
+        "enableMicrophone": true,
         "enabled": true,
         "hideDelay": 2000
     },
