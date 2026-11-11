@@ -176,9 +176,13 @@ def "from env" []: string -> record {
 
 $env.CODEX_HOME = ($env.HOME | path join ".config" "codex")
 $env.JABBA_HOME = ($env.HOME | path join ".local" "share" "jabba")
-$env.SSH_AUTH_SOCK = $env.XDG_RUNTIME_DIR | path join "gcr" "ssh"
+# SSH sessions may not have XDG_RUNTIME_DIR, and a forwarded agent must be kept.
+let runtime_dir = ($env.XDG_RUNTIME_DIR? | default $"/run/user/(id -u | str trim)")
+if ($env.SSH_CONNECTION? | is-empty) or ($env.SSH_AUTH_SOCK? | is-empty) {
+    $env.SSH_AUTH_SOCK = ($runtime_dir | path join "gcr" "ssh")
+}
 $env.GOPATH = ($env.HOME | path join ".local" "share" "go")
-$env.PI_CODING_AGENT_DIR = ($env.XDG_CONFIG_HOME | path join "pi")
+$env.PI_CODING_AGENT_DIR = ($env.XDG_CONFIG_HOME? | default ($env.HOME | path join ".config") | path join "pi")
 
 # To load from a custom file you can use:
 # source ($nu.default-config-dir | path join 'custom.nu')
