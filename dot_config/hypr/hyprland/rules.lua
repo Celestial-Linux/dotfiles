@@ -77,6 +77,21 @@ hl.window_rule({
 	workspace = "4 silent",
 })
 
+-- LSW mirrors each Windows app as its own Wayland client. Launched from its
+-- desktop entry, the class is that entry's id; started inside Windows, it is
+-- the guest app id followed by a hash. The mirror passes on the Windows
+-- window's size limits, which do not fit a tile, so Hyprland keeps it
+-- floating. Instead it floats over the area a tile takes on the LG monitor:
+-- 60 px reserved for the Caelestia bar on the left, plus the gaps.
+hl.window_rule({
+	name = "lsw-apple-music-workspace-rule",
+	match = { class = "(lsw-app-502b30627bc022cb|lsw-guest.appleinc-applemusicwin-.*)" },
+	workspace = "4 silent",
+	float = true,
+	move = "80 30",
+	size = "1810 1020",
+})
+
 hl.window_rule({
 	name = "discord-workspace-rule",
 	match = { class = "discord" },
