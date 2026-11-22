@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Apple Music (LSW)
+Exec=/usr/bin/uwsm app -- lsw-manager --launch appleinc-bfbf3213
+Terminal=false
+X-GNOME-Autostart-enabled=true
