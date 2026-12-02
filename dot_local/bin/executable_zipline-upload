@@ -1,19 +1,178 @@
 #!/usr/bin/env -S nu --stdin
 # Uploads a file (or image data piped on stdin) to Zipline, copies the URL to
-# the clipboard and shows a notification. The API token is read from the keyring:
+# the clipboard and shows a notification. Files at or above the server's chunk
+# threshold are uploaded sequentially via /api/upload/partial. The API token is
+# read from the keyring:
 #   secret-tool store --label='Zipline API token' service zipline server i.celestelove.dev
 
 const server = "i.celestelove.dev"
+const default_chunk_threshold = 95mb
+const default_chunk_size = 25mb
 
-def fail [message: string] {
-    ^notify-send --app-name zipline --urgency critical "Zipline upload failed" $message
+def notify [
+    summary: string
+    body: string
+    --urgency: string = "normal"
+    --icon: string
+    --progress: int
+    --replace-id: string = ""
+]: nothing -> string {
+    mut args = [--app-name zipline --urgency $urgency --print-id]
+    if $icon != null { $args = ($args | append [--icon $icon]) }
+    if $progress != null { $args = ($args | append [--hint $"int:value:($progress)"]) }
+    if not ($replace_id | is-empty) {
+        $args = ($args | append [--replace-id $replace_id])
+    }
+    let result = (^notify-send ...$args $summary $body | complete)
+    if $result.exit_code == 0 { $result.stdout | str trim } else { $replace_id }
+}
+
+def fail [message: string, --replace-id: string = ""] {
+    notify "Zipline upload failed" $message --urgency critical --replace-id $replace_id | ignore
     print --stderr $message
     exit 1
 }
 
+def fetch_chunk_config []: nothing -> record<enabled: bool, max: int, size: int> {
+    let fallback = {
+        enabled: true
+        max: ($default_chunk_threshold | into int)
+        size: ($default_chunk_size | into int)
+    }
+    let response = (
+        ^curl --silent --show-error --fail --max-time 5 $"https://($server)/api/server/public"
+        | complete
+    )
+    if $response.exit_code != 0 {
+        return $fallback
+    }
+    let chunks = (try { $response.stdout | from json | get -o chunks } catch { null })
+    if $chunks == null {
+        return $fallback
+    }
+    {
+        enabled: ($chunks.enabled? | default true)
+        max: (try { $chunks.max | into filesize | into int } catch { $fallback.max })
+        size: (try { $chunks.size | into filesize | into int } catch { $fallback.size })
+    }
+}
+
+def upload_single [file: string, name: string, mime: string, token: string]: nothing -> string {
+    # The token goes through stdin so it never shows up in the process list.
+    let response = (
+        $"authorization: ($token)"
+        | ^curl --silent --show-error --fail-with-body --header @- --form $"file=@($file);type=($mime);filename=($name)" $"https://($server)/api/upload"
+        | complete
+    )
+    if $response.exit_code != 0 {
+        fail ($response.stdout + $response.stderr | str trim)
+    }
+    $response.stdout | from json | get files.0.url
+}
+
+def upload_chunked [
+    file: string
+    name: string
+    mime: string
+    size: int
+    chunk_size: int
+    token: string
+]: nothing -> record<url: string, notif_id: string> {
+    let total_chunks = (($size + $chunk_size - 1) // $chunk_size)
+    let encoded_name = ($name | url encode)
+    # Reuse one temporary file per chunk so large uploads do not stay in RAM
+    # and curl can send a fixed Content-Length while reading headers from stdin.
+    let chunk_file = (^mktemp --tmpdir zipline-chunk-XXXXXX | str trim)
+
+    mut partial_token = ""
+    mut notif_id = ""
+    mut url = ""
+
+    try {
+        for index in 0..<$total_chunks {
+            let start = ($index * $chunk_size)
+            let length = ([$chunk_size ($size - $start)] | math min)
+            let end = ($start + $length - 1)
+            let is_last = ($index == ($total_chunks - 1))
+            let chunk_num = ($index + 1)
+            let percent = (($index * 100) // $total_chunks)
+
+            $notif_id = (
+                notify "Uploading to Zipline" $"($name) \(chunk ($chunk_num)/($total_chunks)\)" --progress $percent --replace-id $notif_id
+            )
+            print --stderr $"Uploading ($name): chunk ($chunk_num)/($total_chunks)"
+
+            let slice = (
+                ^dd $"if=($file)" $"of=($chunk_file)" bs=4M $"skip=($start)" $"count=($length)" iflag=skip_bytes,count_bytes,fullblock status=none
+                | complete
+            )
+            if $slice.exit_code != 0 {
+                rm --force $chunk_file
+                fail $"Failed to read chunk ($chunk_num)/($total_chunks): ($slice.stderr | str trim)" --replace-id $notif_id
+            }
+
+            mut headers = [
+                $"authorization: ($token)"
+                $"content-range: bytes ($start)-($end)/($size)"
+                $"x-zipline-p-content-length: ($size)"
+                $"x-zipline-p-content-type: ($mime)"
+                $"x-zipline-p-filename: ($encoded_name)"
+                $"x-zipline-p-lastchunk: (if $is_last { 'true' } else { 'false' })"
+            ]
+            if not ($partial_token | is-empty) {
+                $headers = ($headers | append $"x-zipline-p-token: ($partial_token)")
+            }
+
+            # Headers go through stdin so the API and continuation tokens stay out of the process list.
+            let response = (
+                ($headers | str join "\n")
+                | ^curl --silent --show-error --fail-with-body --header @- --form $"file=@($chunk_file)" $"https://($server)/api/upload/partial"
+                | complete
+            )
+            if $response.exit_code != 0 {
+                rm --force $chunk_file
+                fail ($response.stdout + $response.stderr | str trim) --replace-id $notif_id
+            }
+
+            let body = (try { $response.stdout | from json } catch { null })
+            if $body == null {
+                rm --force $chunk_file
+                fail $"Invalid JSON response on chunk ($chunk_num)/($total_chunks)" --replace-id $notif_id
+            }
+
+            if $is_last {
+                $url = ($body | get -o files.0.url | default "")
+                if ($url | is-empty) {
+                    rm --force $chunk_file
+                    fail "Server did not return a file URL after the final chunk" --replace-id $notif_id
+                }
+            } else {
+                $partial_token = ($body | get -o partialToken | default "")
+                if ($partial_token | is-empty) {
+                    rm --force $chunk_file
+                    fail $"Server did not return a continuation token after chunk ($chunk_num)/($total_chunks)" --replace-id $notif_id
+                }
+            }
+        }
+    } catch { |err|
+        rm --force $chunk_file
+        fail $err.msg
+    }
+
+    rm --force $chunk_file
+    { url: $url, notif_id: $notif_id }
+}
+
 def main [path?: string] {
     let file = if $path != null {
-        $path | path expand
+        let expanded = ($path | path expand)
+        if not ($expanded | path exists) {
+            fail $"File not found: ($expanded)"
+        }
+        if ($expanded | path type) == "dir" {
+            fail $"Cannot upload a directory: ($expanded)"
+        }
+        $expanded
     } else {
         let data = ($in | default 0x[] | into binary)
         # hyprshot prints nothing when the selection is cancelled.
@@ -23,25 +182,25 @@ def main [path?: string] {
         $tmp
     }
 
-    let token = (^secret-tool lookup service zipline server $server | complete)
-    if $token.exit_code != 0 or ($token.stdout | str trim | is-empty) {
+    let token_lookup = (^secret-tool lookup service zipline server $server | complete)
+    let token = ($token_lookup.stdout | str trim)
+    if $token_lookup.exit_code != 0 or ($token | is-empty) {
         fail $"No Zipline token in the keyring \(service=zipline server=($server)\)"
     }
 
-    let mime = (^file --brief --mime-type $file | str trim)
+    let mime = (^file --brief --dereference --mime-type -- $file | str trim)
     let name = ($file | path basename)
-    # The token goes through stdin so it never shows up in the process list.
-    let response = (
-        $"authorization: ($token.stdout | str trim)"
-        | ^curl --silent --show-error --fail-with-body --header @- --form $"file=@($file);type=($mime);filename=($name)" $"https://($server)/api/upload"
-        | complete
-    )
-    if $response.exit_code != 0 {
-        fail ($response.stdout + $response.stderr | str trim)
+    let size = (^stat --dereference --format %s -- $file | str trim | into int)
+    let chunks = (fetch_chunk_config)
+    let use_chunks = ($chunks.enabled and $chunks.max > 0 and $chunks.size > 0 and $size >= $chunks.max)
+
+    let result = if $use_chunks {
+        upload_chunked $file $name $mime $size $chunks.size $token
+    } else {
+        { url: (upload_single $file $name $mime $token), notif_id: "" }
     }
 
-    let url = ($response.stdout | from json | get files.0.url)
-    $url | ^wl-copy
-    ^notify-send --app-name zipline --icon $file "Uploaded to Zipline" $"($url) copied to clipboard"
-    $url
+    $result.url | ^wl-copy
+    notify "Uploaded to Zipline" $"($result.url) copied to clipboard" --icon $file --replace-id $result.notif_id | ignore
+    $result.url
 }
