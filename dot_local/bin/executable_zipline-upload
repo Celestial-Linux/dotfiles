@@ -200,7 +200,12 @@ def main [path?: string] {
         { url: (upload_single $file $name $mime $token), notif_id: "" }
     }
 
-    $result.url | ^wl-copy
-    notify "Uploaded to Zipline" $"($result.url) copied to clipboard" --icon $file --replace-id $result.notif_id | ignore
+    # wl-copy forks a process that keeps serving the clipboard and inherits our stderr. If the
+    # caller pipes our output (`zipline-upload f 2>&1 | tail`), that process holds the pipe open
+    # and the caller never sees EOF. Point its output at /dev/null so it holds nothing of ours.
+    # A failed copy (no Wayland session) must not fail an upload that already succeeded.
+    let copied = (try { $result.url | ^wl-copy o+e> /dev/null; true } catch { false })
+    let body = if $copied { $"($result.url) copied to clipboard" } else { $result.url }
+    notify "Uploaded to Zipline" $body --icon $file --replace-id $result.notif_id | ignore
     $result.url
 }
