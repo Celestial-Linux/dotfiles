@@ -164,6 +164,13 @@ def --env y [...args] {
 	rm -fp $tmp
 }
 
+def --wrapped duf [...rest] {
+  (^duf --only local
+    --only-mp '/boot,/var/home,/var/mnt/data'
+    --output mountpoint,size,used,avail,usage,type
+    ...$rest)
+}
+
 def "from env" []: string -> record {
   lines 
     | split column '#' 
