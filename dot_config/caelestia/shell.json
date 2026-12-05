@@ -182,9 +182,9 @@
             "scale": 1
         },
         "transparency": {
-            "base": 0.95,
+            "base": 0.4,
             "enabled": true,
-            "layers": 0.20249558762458475
+            "layers": 0.2
         }
     },
     "background": {
@@ -264,8 +264,7 @@
                 "id": "power"
             }
         ],
-        "excludedScreens": [
-        ],
+        "excludedScreens": [],
         "persistent": true,
         "popouts": {
             "activeWindow": true,
@@ -281,10 +280,8 @@
         "tray": {
             "background": true,
             "compact": true,
-            "hiddenIcons": [
-            ],
-            "iconSubs": [
-            ],
+            "hiddenIcons": [],
+            "iconSubs": [],
             "recolour": false
         },
         "workspaces": {
@@ -294,7 +291,7 @@
             "capitalisation": "Preserve",
             "label": "  ",
             "maxWindowIcons": 2,
-            "occupiedBg": true,
+            "occupiedBg": false,
             "occupiedLabel": "󰮯",
             "perMonitor": true,
             "perMonitorWorkspaces": true,
@@ -626,10 +623,8 @@
         "dragThreshold": 50,
         "enableDangerousActions": false,
         "enabled": true,
-        "favouriteApps": [
-        ],
-        "hiddenApps": [
-        ],
+        "favouriteApps": [],
+        "hiddenApps": [],
         "maxShown": 7,
         "maxWallpapers": 9,
         "showOnHover": false,
@@ -772,10 +767,8 @@
             "enabled": false,
             "provider": [
                 {
-                    "connectCmd": [
-                    ],
-                    "disconnectCmd": [
-                    ],
+                    "connectCmd": [],
+                    "disconnectCmd": [],
                     "displayName": "",
                     "id": "vpn-muk2ev6n-8u17c",
                     "interface": "",
