@@ -1,0 +1,13 @@
+#!/bin/sh
+# Apply the background opacity for the current Caelestia scheme mode to every
+# running kitty instance. Runs as Caelestia's theme postHook, which exports
+# SCHEME_MODE; kitty itself only reads opacity-<mode>.conf at startup.
+mode="${SCHEME_MODE:-dark}"
+conf="$HOME/.config/kitty/opacity-$mode.conf"
+opacity=$(awk '$1 == "background_opacity" { print $2 }' "$conf" 2>/dev/null)
+[ -n "$opacity" ] || exit 0
+
+for sock in "$XDG_RUNTIME_DIR"/kitty*; do
+    [ -S "$sock" ] || continue
+    kitty @ --to "unix:$sock" set-background-opacity --all "$opacity" 2>/dev/null
+done
