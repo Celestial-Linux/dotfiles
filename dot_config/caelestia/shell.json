@@ -182,7 +182,7 @@
             "scale": 1
         },
         "transparency": {
-            "base": 0.4,
+            "base": 0.55,
             "enabled": true,
             "layers": 0.2
         }
