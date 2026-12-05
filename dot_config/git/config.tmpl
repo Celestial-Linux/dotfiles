@@ -31,6 +31,13 @@ autoSetupRemote = true
 	smudge = git-lfs smudge -- %f
 
 {{- if and (hasKey . "signingkey") .signingkey }}
+{{- if hasSuffix ".pub" .signingkey }}
+
+# A signing key given as a path to a .pub file is an SSH key, not a GPG key ID.
+[gpg]
+	format = ssh
+{{- end }}
+
 [commit]
 	gpgsign = true
 

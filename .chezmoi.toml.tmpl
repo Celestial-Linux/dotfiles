@@ -19,7 +19,7 @@
 {{- if hasKey . "signingkey" -}}
 {{-   $signingkey = .signingkey -}}
 {{- else if $interactive -}}
-{{-   $signingkey = promptStringOnce . "signingkey" "What's your GPG signing key? (leave blank to skip)" $signingkey -}}
+{{-   $signingkey = promptStringOnce . "signingkey" "What's your signing key? A GPG key ID, or the path to an SSH .pub file (leave blank to skip)" $signingkey -}}
 {{- end -}}
 
 {{- $path := "" -}}
