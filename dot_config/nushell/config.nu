@@ -954,3 +954,18 @@ def --env switch_theme [] {
 
 $env.config.hooks.pre_prompt = ([ switch_theme ])
 $env.config.hooks.pre_execution = ([ switch_theme ])
+
+
+# Paint the kitty window background dark red while inside a run0 session.
+# OSC 11 sets the background, OSC 111 restores the theme default.
+def --wrapped run0 [...args] {
+    print -n "\e]11;#2a0000\e\\"
+    try {
+        # --background= disables run0's own tint so the two do not mix
+        ^run0 --background= ...$args
+    } catch {|e|
+        print -n "\e]111\e\\"
+        error make {msg: $e.msg}
+    }
+    print -n "\e]111\e\\"
+}
