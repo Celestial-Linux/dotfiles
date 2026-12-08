@@ -12,6 +12,7 @@
     "autoAllowBashIfSandboxed": true
   },
   "model": "opus",
+  "advisorModel": "fable",
   "enabledPlugins": {
     "rust-analyzer-lsp@claude-plugins-official": true,
     "figma@claude-plugins-official": false,
