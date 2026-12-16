@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lyra
+Comment=Native Linux Apple Music desktop client with lossless ALAC playback
+Exec=/usr/bin/flatpak run --branch=stable --arch=x86_64 --command=lyra io.github.vekhyat.Lyra
+Icon=io.github.vekhyat.Lyra
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+StartupWMClass=lyra
+X-Flatpak=io.github.vekhyat.Lyra

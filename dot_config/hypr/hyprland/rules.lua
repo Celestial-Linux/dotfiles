@@ -72,8 +72,8 @@ hl.window_rule({
 })
 
 hl.window_rule({
-	name = "sidra-workspace-rule",
-	match = { class = "sidra" },
+	name = "lyra-workspace-rule",
+	match = { class = "(lyra|io\\.github\\.vekhyat\\.Lyra)" },
 	workspace = "4 silent",
 })
 
